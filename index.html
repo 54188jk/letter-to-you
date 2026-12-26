@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>有一封信给你</title>
+<style>
+  :root{
+    --paper:#edf1f3;
+    --ink:#15273a;
+    --ink-soft:#5a6c7d;
+    --line:#c4d1da;
+    --line-soft:#e2e9ee;
+    --accent:#bf452d;
+    --blue:#2b5a7a;
+    --serif:"Source Han Serif SC","Noto Serif SC","Songti SC","STSong","SimSun",serif;
+    --sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(1100px 520px at 12% -8%, #fbfdfd 0%, rgba(251,253,253,0) 62%),
+      var(--paper);
+    color:var(--ink);
+    font-family:var(--sans);
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  :focus-visible{outline:none;box-shadow:0 0 0 3px rgba(43,90,122,.22)}
+
+  .page{
+    min-height:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:48px 20px;
+    transition:opacity .3s;
+  }
+  .page.dim{opacity:0;pointer-events:none}
+
+  .kicker{display:flex;align-items:center;gap:10px;color:var(--blue);font-size:13px;letter-spacing:.18em}
+  .kicker svg{width:18px;height:18px}
+  h1{
+    margin:0;text-align:center;
+    font-family:var(--serif);font-weight:600;
+    font-size:clamp(26px,4.4vw,36px);line-height:1.3;letter-spacing:.02em;
+  }
+
+  /* ---------- 3D 信封 ---------- */
+  .scene{
+    width:min(420px,86vw);
+    padding-top:150px;
+    perspective:1400px;
+    perspective-origin:50% 40%;
+  }
+  .envelope{
+    position:relative;
+    display:block;
+    width:100%;aspect-ratio:16/10;
+    border:0;padding:0;background:none;cursor:pointer;
+    transform-style:preserve-3d;
+    transform:rotateX(12deg) rotateZ(-1.2deg);
+    transition:transform .5s cubic-bezier(.2,.8,.2,1);
+    will-change:transform;
+  }
+  .envelope:hover{transform:rotateX(9deg) rotateZ(-1.2deg) translateY(-4px)}
+  .envelope:active{transform:rotateX(10deg) rotateZ(-1.2deg) scale(.99)}
+
+  .env-back{
+    position:absolute;inset:0;border-radius:12px;
+    background:#d6dfe6;
+    border:1px solid #b7c6d1;
+    transform:translateZ(-16px);
+    box-shadow:0 34px 50px -36px rgba(21,39,58,.65);
+  }
+
+  .env-letter{
+    position:absolute;left:6%;right:6%;top:5%;height:90%;
+    background:
+      repeating-linear-gradient(rgba(43,90,122,.13) 0 1px, rgba(43,90,122,0) 1px 15px) 18px 34px/calc(100% - 36px) calc(100% - 68px) no-repeat,
+      #fcfdfd;
+    border:1px solid #c8d4dc;
+    border-radius:6px;
+    transform:translateZ(-2px) translateY(2%);
+    transition:transform .8s cubic-bezier(.2,.85,.2,1);
+    transition-delay:0s;
+    box-shadow:0 10px 20px -14px rgba(8,22,36,.5);
+  }
+
+  .env-pocket{
+    position:absolute;inset:0;
+    border-radius:12px;
+    background:linear-gradient(168deg,#e9eff3,#d2dde4);
+    clip-path:polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%);
+    transform:translateZ(6px);
+    border-bottom:1px solid #b7c6d1;
+  }
+
+  .env-flap{
+    position:absolute;left:0;top:0;width:100%;height:56%;
+    background:linear-gradient(180deg,#e3ecf1,#dbe5eb);
+    clip-path:polygon(0 0, 100% 0, 50% 100%);
+    transform-origin:50% 0;
+    transform:translateZ(8px) rotateX(0deg);
+    transition:transform .66s cubic-bezier(.4,.05,.2,1),opacity .22s ease;
+    transition-delay:.8s;
+    opacity:1;
+    filter:drop-shadow(0 3px 2px rgba(21,39,58,.16));
+  }
+
+  .env-seal{
+    position:absolute;left:50%;top:56%;
+    width:46px;height:46px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--accent);color:#fff;
+    font-family:var(--serif);font-size:19px;
+    transform:translate(-50%,-50%) translateZ(12px);
+    box-shadow:0 8px 14px -8px rgba(191,69,45,.85);
+    transition:opacity .3s,transform .35s;
+  }
+
+  /* 先翻盖（0~0.66s），等翻盖转到信封身后，信纸才开始升起（0.62s 起），两者不相交 */
+  .envelope.opening .env-flap{transform:translateZ(8px) rotateX(-172deg);opacity:0;transition-delay:0s,.66s}
+  .envelope.opening .env-letter{transform:translateZ(4px) translateY(-40%);transition-delay:.78s}
+  .envelope.opening .env-seal{opacity:0;transform:translate(-50%,-50%) translateZ(12px) scale(.55)}
+
+  .tip{margin:0;font-size:14px;color:var(--ink-soft);min-height:1.6em}
+
+  /* ---------- 阅读弹层 ---------- */
+  .overlay{
+    position:fixed;inset:0;z-index:10;
+    background:rgba(21,39,58,.42);
+    display:flex;align-items:center;justify-content:center;
+    padding:28px 16px;
+    perspective:1600px;
+    animation:fade .25s ease both;
+  }
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  .sheet{
+    position:relative;
+    width:min(640px,100%);
+    max-height:calc(100vh - 56px);
+    display:flex;flex-direction:column;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:18px;
+    box-shadow:0 50px 90px -50px rgba(8,22,36,.75);
+    overflow:hidden;
+    transform-origin:50% 100%;
+    animation:pop .55s cubic-bezier(.2,.85,.25,1) both;
+  }
+  @keyframes pop{
+    from{opacity:0;transform:translateY(40px) rotateX(16deg) scale(.94)}
+    to{opacity:1;transform:none}
+  }
+
+  .sheet-head{
+    position:relative;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:16px 22px;
+    border-bottom:1px solid var(--line-soft);
+    background:#fff;
+  }
+  .sheet-head::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,var(--blue),var(--blue)) 0 0/84px 3px no-repeat,
+               var(--line) 84px 0/100% 3px no-repeat;
+  }
+  .sheet-meta{display:flex;flex-direction:column;gap:1px}
+  .sheet-meta strong{font-size:13px;font-weight:600;letter-spacing:.04em}
+  .sheet-meta span{font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+  .close{
+    flex:none;
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    border-radius:999px;padding:7px 16px;font-size:13px;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .close:hover{border-color:#9cb0bf;background:#f7fafb}
+
+  .sheet-body{
+    overflow:auto;
+    padding:30px 34px 26px;
+    background:#fff;
+  }
+  .sheet-body p{margin:0 0 18px;font-family:var(--serif);font-size:18px;line-height:2.05;letter-spacing:.01em;text-indent:2em}
+  .sheet-body p:last-of-type{margin-bottom:20px}
+  .sheet-body .salute{font-size:19px;font-weight:600;text-indent:0}
+  .sheet-body .byline{
+    margin:22px 0 0;text-align:right;text-indent:0;
+    font-size:16px;line-height:1.9;color:var(--ink);
+  }
+  .sheet-body .byline span{display:block;font-family:var(--sans);font-size:12.5px;color:var(--ink-soft)}
+
+  .confetti-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:20}
+  .bit{position:absolute;top:50%;left:50%;border-radius:1.5px}
+
+  @media (max-width:560px){
+    .scene{padding-top:120px}
+    .sheet-body{padding:24px 22px 20px}
+    .sheet-body p{font-size:17px;line-height:1.95}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<main class="page" id="page">
+  <div class="kicker">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5"/>
+      <path d="M3.5 6.5 12 13l8.5-6.5"/>
+    </svg>
+    <span>来信</span>
+  </div>
+  <h1>有一封信，寄给你</h1>
+
+  <div class="scene" id="scene">
+    <button class="envelope" id="envelope" type="button" aria-label="拆开信封，阅读来信">
+      <span class="env-back"></span>
+      <span class="env-letter"></span>
+      <span class="env-pocket"></span>
+      <span class="env-flap"></span>
+      <span class="env-seal" aria-hidden="true">信</span>
+    </button>
+  </div>
+  <p class="tip" id="tip">点击信封拆开</p>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <article class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
+    <header class="sheet-head">
+      <div class="sheet-meta">
+        <strong id="sheetTitle">写给你的信</strong>
+        <span id="sheetDate"></span>
+      </div>
+      <button class="close" id="btnClose" type="button">收起</button>
+    </header>
+    <div class="sheet-body" id="sheetBody"></div>
+  </article>
+</div>
+
+<div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var LETTER = {
+    salute: "亲爱的朋友：",
+    paragraphs: [
+      "好久不见。写这封信的时候，窗外正好起风，让我想起我们上一次好好说话，已经是很久以前的事了。",
+      "这一年你大概也很忙，忙着赶路，忙着把一件件事做完。我想说的是，不管结果如何，你愿意认真对待每一天的样子，本身就已经很了不起了。",
+      "有时候我会想起我们从前一起走过的那几条路，说过的那几句傻话。那时候总觉得日子很长，现在回头看，能留在记忆里的反而都是些很小的事情。",
+      "天冷了记得添衣，累了就早点睡。不必事事都撑住，也不用样样都做好。如果觉得有话没处说，可以随时找我，我很愿意听你讲一些没头没尾的琐事。",
+      "有些话平时在消息里说起总是太轻，写下来好像才够分量。谢谢你一直在，也谢谢你在我不太好的那些日子里，没有追问，只是陪着。",
+      "愿你接下来的日子，路顺一些，睡得沉一些，想见的人都能见到，想做的事都能做成。若是哪天觉得走得慢了，也别着急，慢慢来，我就在不远处。"
+    ],
+    closing: "见字如面。",
+    sign: "你的老朋友"
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function dateText(d) {
+    return d.getFullYear() + " 年 " + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日";
+  }
+
+  function renderLetter() {
+    var body = $("sheetBody");
+    body.textContent = "";
+
+    var salute = document.createElement("p");
+    salute.className = "salute";
+    salute.textContent = LETTER.salute;
+    body.appendChild(salute);
+
+    LETTER.paragraphs.forEach(function (t) {
+      var p = document.createElement("p");
+      p.textContent = t;
+      body.appendChild(p);
+    });
+
+    var closing = document.createElement("p");
+    closing.textContent = LETTER.closing;
+    body.appendChild(closing);
+
+    var byline = document.createElement("p");
+    byline.className = "byline";
+    byline.textContent = LETTER.sign;
+    var when = document.createElement("span");
+    when.textContent = dateText(new Date());
+    byline.appendChild(when);
+    body.appendChild(byline);
+
+    $("sheetDate").textContent = dateText(new Date()) + " · 读信";
+  }
+
+  function burstConfetti() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var layer = $("confettiLayer");
+    var colors = ["#bf452d", "#2b5a7a", "#d9a441", "#8aa7ba", "#1e3346", "#e8eef2"];
+    for (var i = 0; i < 26; i++) {
+      var bit = document.createElement("span");
+      bit.className = "bit";
+      var w = 5 + Math.random() * 7;
+      var h = 8 + Math.random() * 10;
+      bit.style.width = w + "px";
+      bit.style.height = h + "px";
+      bit.style.background = colors[i % colors.length];
+      bit.style.transform = "translate(-50%,-50%)";
+      layer.appendChild(bit);
+      (function (el) {
+        var angle = (-155 + Math.random() * 130) * Math.PI / 180;
+        var dist = 110 + Math.random() * 240;
+        var dx = Math.cos(angle) * dist;
+        var dy = Math.sin(angle) * dist - 60;
+        var rot = (Math.random() * 360 - 180).toFixed(0);
+        var dur = 1100 + Math.random() * 800;
+        var anim = el.animate(
+          [
+            { transform: "translate(-50%,-50%) rotate(0deg)", opacity: 1 },
+            { transform: "translate(calc(-50% + " + dx.toFixed(0) + "px), calc(-50% + " + dy.toFixed(0) + "px)) rotate(" + rot + "deg)", opacity: 1, offset: .55 },
+            { transform: "translate(calc(-50% + " + (dx * 1.15).toFixed(0) + "px), calc(-50% + " + (dy + 260).toFixed(0) + "px)) rotate(" + (parseInt(rot, 10) * 1.6).toFixed(0) + "deg)", opacity: 0 }
+          ],
+          { duration: dur, easing: "cubic-bezier(.2,.6,.4,1)" }
+        );
+        anim.onfinish = function () { el.remove(); };
+      })(bit);
+    }
+  }
+
+  var busy = false;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function openLetter() {
+    if (busy) return;
+    busy = true;
+    $("envelope").classList.add("opening");
+    $("tip").textContent = "正在拆信……";
+
+    setTimeout(function () {
+      $("page").classList.add("dim");
+      $("overlay").hidden = false;
+      $("sheet").focus();
+      burstConfetti();
+      busy = false;
+    }, 1000);
+  }
+
+  function closeLetter() {
+    $("overlay").hidden = true;
+    $("page").classList.remove("dim");
+    $("envelope").classList.remove("opening");
+    $("tip").textContent = "再点一次信封，还能重新读";
+    $("envelope").focus();
+  }
+
+  function initParallax() {
+    if (reduceMotion) return;
+    var scene = $("scene");
+    var env = $("envelope");
+    if (!window.matchMedia || !window.matchMedia("(hover: hover)").matches) return;
+
+    scene.addEventListener("pointermove", function (e) {
+      if (env.classList.contains("opening")) return;
+      var r = scene.getBoundingClientRect();
+      var dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+      var dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+      env.style.transform = "rotateX(" + (12 - dy * 7).toFixed(2) + "deg) rotateY(" + (dx * 9).toFixed(2) + "deg) rotateZ(-1.2deg)";
+    });
+    scene.addEventListener("pointerleave", function () {
+      env.style.transform = "";
+    });
+  }
+
+  function init() {
+    renderLetter();
+    initParallax();
+
+    $("envelope").addEventListener("click", openLetter);
+    $("btnClose").addEventListener("click", closeLetter);
+
+    $("overlay").addEventListener("click", function (e) {
+      if (e.target === $("overlay")) closeLetter();
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !$("overlay").hidden) closeLetter();
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>
